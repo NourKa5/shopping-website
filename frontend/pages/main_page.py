@@ -3,7 +3,7 @@ import requests
 import pandas as pd
 import os
 
-BACKEND = os.getenv("BACKEND_URL", "http://localhost:8000")
+BACKEND = os.getenv("BACKEND_URL", "http://backend:8000")
 
 st.title("🛒 ShopAI - Your Smart Store")
 st.caption("Find the best products at the best prices")
@@ -28,19 +28,26 @@ with st.expander("🔍 Search & Filter Items", expanded=True):
 
 # ── Load items ────────────────────────────────────────────────────────────────
 def load_items():
-    if search_clicked and any([search_names, min_price > 0, max_price > 0, min_stock > 0, max_stock > 0]):
+    # Only search if user actually clicked Search AND entered something
+    has_filter = search_names or min_price > 0 or max_price > 0 or min_stock > 0 or max_stock > 0
+    if search_clicked and has_filter:
         params = {}
         if search_names:
             params["names"] = search_names
-        if min_price > 0: params["min_price"] = min_price
-        if max_price > 0: params["max_price"] = max_price
-        if min_stock > 0: params["min_stock"] = min_stock
-        if max_stock > 0: params["max_stock"] = max_stock
+        if min_price > 0:
+            params["min_price"] = min_price
+        if max_price > 0:
+            params["max_price"] = max_price
+        if min_stock > 0:
+            params["min_stock"] = min_stock
+        if max_stock > 0:
+            params["max_stock"] = max_stock
         r = requests.get(f"{BACKEND}/items/search", params=params)
         if r.status_code == 404:
             st.warning("⚠️ No items found matching your search criteria.")
             return []
         return r.json() if r.status_code == 200 else []
+    # Default: load all items
     r = requests.get(f"{BACKEND}/items/")
     return r.json() if r.status_code == 200 else []
 
@@ -55,13 +62,12 @@ if items:
     df["Stock"] = df["Stock"].apply(lambda x: f"{x}" if int(x) > 0 else "❌ Out of Stock")
     st.dataframe(df, use_container_width=True, hide_index=True)
 
-    # ── Add to Order / Favorites ───────────────────────────────────────────────
     if st.session_state.token:
         st.markdown("---")
         c1, c2 = st.columns(2)
         with c1:
             st.subheader("🛒 Add to Order")
-            in_stock = [i for i in items if (i["stock"] if isinstance(i["stock"], int) else int(i.get("stock", 0))) > 0]
+            in_stock = [i for i in items if int(i.get("stock", 0)) > 0]
             if in_stock:
                 item_map = {i["id"]: f"{i['name']} — ${i['price']}" for i in in_stock}
                 sel_id = st.selectbox("Select item", list(item_map.keys()),

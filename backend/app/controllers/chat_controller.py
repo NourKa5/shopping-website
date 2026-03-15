@@ -22,20 +22,19 @@ def chat(message: str, session_id: str, db: Session):
         return {"response": "You have reached the limit of 5 prompts per session.", "prompts_used": used, "prompts_remaining": 0}
 
     items = db.query(Item).all()
-    product_list = "
-".join([
-        f"- {i.name} | Price: ${i.price} | Stock: {i.stock} | Category: {i.category} | Description: {i.description}"
-        for i in items
-    ])
+    lines = []
+    for i in items:
+        lines.append(f"- {i.name} | Price: ${i.price} | Stock: {i.stock} | Category: {i.category} | Description: {i.description}")
+    product_list = "\n".join(lines)
 
-    system_prompt = f"""You are a helpful shopping assistant for our online store.
-You know all the products available in our store, including out-of-stock items.
-Here is the current product catalog:
-
-{product_list}
-
-Help users with questions about these products. Be concise and helpful.
-If a product is out of stock (stock = 0), mention that it is currently unavailable."""
+    system_prompt = (
+        "You are a helpful shopping assistant for our online store.\n"
+        "You know all the products available in our store, including out-of-stock items.\n"
+        "Here is the current product catalog:\n\n"
+        + product_list +
+        "\n\nHelp users with questions about these products. Be concise and helpful.\n"
+        "If a product is out of stock (stock = 0), mention that it is currently unavailable."
+    )
 
     try:
         response = client.chat.completions.create(
@@ -54,4 +53,8 @@ If a product is out of stock (stock = 0), mention that it is currently unavailab
             "prompts_remaining": max(0, MAX_PROMPTS - used)
         }
     except Exception as e:
-        return {"response": f"Chat assistant is currently unavailable. Error: {str(e)}", "prompts_used": used, "prompts_remaining": MAX_PROMPTS - used}
+        return {
+            "response": f"Chat assistant is currently unavailable. Error: {str(e)}",
+            "prompts_used": used,
+            "prompts_remaining": MAX_PROMPTS - used
+        }
