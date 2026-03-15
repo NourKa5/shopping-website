@@ -19,6 +19,8 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    networks:
+      - shopnet
 
   redis:
     image: redis:7-alpine
@@ -26,6 +28,8 @@ services:
     restart: always
     ports:
       - "6379:6379"
+    networks:
+      - shopnet
 
   backend:
     build: ./backend
@@ -43,6 +47,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
+    networks:
+      - shopnet
 
   frontend:
     build: ./frontend
@@ -54,6 +60,12 @@ services:
       BACKEND_URL: http://backend:8000
     depends_on:
       - backend
+    networks:
+      - shopnet
+
+networks:
+  shopnet:
+    driver: bridge
 
 volumes:
   mysql_data:
